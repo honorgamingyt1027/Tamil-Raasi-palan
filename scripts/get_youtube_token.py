@@ -14,7 +14,7 @@ def main() -> int:
     args = parser.parse_args()
 
     flow = InstalledAppFlow.from_client_secrets_file(args.client_secrets, SCOPES)
-    creds = flow.run_local_server(port=0, access_type="offline", prompt="consent")
+    creds = flow.run_local_server(port=0, access_type="offline", prompt="consent select_account")
 
     print("\n=== Save these as GitHub Repository Secrets ===")
     print(f"YOUTUBE_CLIENT_ID     = {creds.client_id}")
