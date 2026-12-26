@@ -41,7 +41,7 @@ def _call_gemini(api_key: str, payload: dict) -> tuple[str, str]:
     last_err: Exception | None = None
     for model in _pick_flash_model_candidates(api_key):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        resp = requests.post(url, params={"key": api_key}, json=payload, timeout=30)
+        resp = requests.post(url, params={"key": api_key}, json=payload, timeout=60)
         if resp.status_code == 404:
             last_err = requests.HTTPError(f"404 for {model}", response=resp)
             continue
@@ -90,6 +90,7 @@ Rules:
         "generationConfig": {
             "temperature": 0.85,
             "responseMimeType": "application/json",
+            "thinkingConfig": {"thinkingBudget": 0},
         },
     }
 
