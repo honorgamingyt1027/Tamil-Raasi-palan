@@ -1,0 +1,65 @@
+name: Daily Tamil Rasi Palan Short
+
+on:
+  schedule:
+    # Runs daily at 00:15 UTC (05:45 AM IST)
+    - cron: "15 0 * * *"
+  workflow_dispatch:
+    inputs:
+      privacy_status:
+        description: "YouTube privacy status"
+        required: true
+        default: "private"
+        type: choice
+        options:
+          - private
+          - unlisted
+          - public
+
+jobs:
+  generate-and-upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg and Tamil Noto font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate daily Tamil Rasi Palan Short
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python src/main.py --output-dir output
+
+      - name: Upload Short artifact (for preview/backup)
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-rasi-palan-short
+          path: output/*.mp4
+          retention-days: 7
+
+      - name: Upload to YouTube
+        if: ${{ secrets.YOUTUBE_REFRESH_TOKEN != '' }}
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: |
+          VIDEO_FILE=$(ls output/rasi_palan_*.mp4 | head -n 1)
+          META_FILE=$(ls output/metadata_*.json | head -n 1)
+          PRIVACY="${{ github.event.inputs.privacy_status || vars.YOUTUBE_PRIVACY || 'private' }}"
+          python scripts/upload_youtube.py --video "$VIDEO_FILE" --metadata "$META_FILE" --privacy "$PRIVACY"
