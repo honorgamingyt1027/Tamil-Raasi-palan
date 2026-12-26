@@ -10,10 +10,44 @@ import requests
 from rasi_data import RASIS, generate_fallback_palan, get_day_context
 
 
-GEMINI_ENDPOINT = (
-    "https://generativelanguage.googleapis.com/v1beta/models/"
-    "gemini-2.5-flash:generateContent"
-)
+GEMINI_CANDIDATE_MODELS = [
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+]
+
+
+def _pick_flash_model_candidates(api_key: str) -> list[str]:
+    candidates = list(GEMINI_CANDIDATE_MODELS)
+    try:
+        r = requests.get(
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            params={"key": api_key},
+            timeout=15,
+        )
+        if r.ok:
+            for m in r.json().get("models", []):
+                name = m.get("name", "").replace("models/", "")
+                methods = m.get("supportedGenerationMethods", [])
+                if "flash" in name and "tts" not in name and "generateContent" in methods:
+                    if name not in candidates:
+                        candidates.append(name)
+    except Exception:
+        pass
+    return candidates
+
+
+def _call_gemini(api_key: str, payload: dict) -> tuple[str, str]:
+    last_err: Exception | None = None
+    for model in _pick_flash_model_candidates(api_key):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        resp = requests.post(url, params={"key": api_key}, json=payload, timeout=30)
+        if resp.status_code == 404:
+            last_err = requests.HTTPError(f"404 for {model}", response=resp)
+            continue
+        resp.raise_for_status()
+        return resp.json()["candidates"][0]["content"]["parts"][0]["text"], model
+    raise last_err or RuntimeError("No working Gemini Flash model found")
 
 
 def generate_daily_script(target_date: datetime.date) -> dict:
@@ -60,14 +94,7 @@ Rules:
     }
 
     try:
-        resp = requests.post(
-            GEMINI_ENDPOINT,
-            params={"key": api_key},
-            json=payload,
-            timeout=30,
-        )
-        resp.raise_for_status()
-        raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+        raw_text, used_model = _call_gemini(api_key, payload)
         parsed = json.loads(raw_text)
 
         items_by_idx = {int(item["index"]): item for item in parsed["items"]}
@@ -95,7 +122,7 @@ Rules:
             "outro": str(parsed["outro"]).strip(),
             "title": f"{ctx['date_tamil']} இன்றைய ராசி பலன் | {ctx['weekday_tamil']} #Shorts",
             "items": normalized_items,
-            "source": "gemini-2.5-flash",
+            "source": used_model,
         }
     except Exception as exc:
         print(f"[script] Gemini API fallback triggered ({exc}); using built-in Tamil engine.")
