@@ -53,12 +53,15 @@ jobs:
           retention-days: 7
 
       - name: Upload to YouTube
-        if: ${{ secrets.YOUTUBE_REFRESH_TOKEN != '' }}
         env:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
         run: |
+          if [ -z "$YOUTUBE_REFRESH_TOKEN" ]; then
+            echo "YOUTUBE_REFRESH_TOKEN not set yet; skipping upload."
+            exit 0
+          fi
           VIDEO_FILE=$(ls output/rasi_palan_*.mp4 | head -n 1)
           META_FILE=$(ls output/metadata_*.json | head -n 1)
           PRIVACY="${{ github.event.inputs.privacy_status || vars.YOUTUBE_PRIVACY || 'private' }}"
