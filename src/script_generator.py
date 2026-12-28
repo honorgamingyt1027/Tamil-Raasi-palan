@@ -42,8 +42,8 @@ def _call_gemini(api_key: str, payload: dict) -> tuple[str, str]:
     for model in _pick_flash_model_candidates(api_key):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         resp = requests.post(url, params={"key": api_key}, json=payload, timeout=60)
-        if resp.status_code == 404:
-            last_err = requests.HTTPError(f"404 for {model}", response=resp)
+        if resp.status_code in (404, 429, 500, 502, 503, 504):
+            last_err = requests.HTTPError(f"{resp.status_code} for {model}", response=resp)
             continue
         resp.raise_for_status()
         return resp.json()["candidates"][0]["content"]["parts"][0]["text"], model
