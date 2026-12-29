@@ -34,7 +34,7 @@ from video_renderer import render_short_video
 from voice_prompts import VOICE_CLIPS
 from main import build_metadata
 
-PORT = int(os.environ.get("STUDIO_PORT", "8765"))
+PORT = int(os.environ.get("STUDIO_PORT", "8785"))
 
 _STATE_LOCK = threading.Lock()
 _JOB_STATE = {
@@ -370,10 +370,19 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
         return
 
 
+class _ReusableTCPServer(socketserver.ThreadingTCPServer):
+    allow_reuse_address = True
+
+
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    server = socketserver.ThreadingTCPServer(("127.0.0.1", PORT), StudioHandler)
-    url = f"http://127.0.0.1:{PORT}"
+    try:
+        server = _ReusableTCPServer(("127.0.0.1", PORT), StudioHandler)
+    except OSError:
+        server = _ReusableTCPServer(("127.0.0.1", 0), StudioHandler)
+    actual_port = server.server_address[1]
+    hash_frag = "#recorder" if "--recorder" in sys.argv else ""
+    url = f"http://127.0.0.1:{actual_port}/{hash_frag}"
     print(f"Nalla Neram — Tamil Rasi Palan Studio running at {url}")
     threading.Timer(0.6, lambda: webbrowser.open(url)).start()
     try:
