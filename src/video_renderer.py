@@ -191,11 +191,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         t2 = _ass_time(seg_end)
 
         if seg.kind == "hook":
+            p = script.get("panchangam", {})
             events.append(f"Dialogue: 1,{t1},{t2},Badge,,0,0,0,,12 ராசிகள்")
             events.append(f"Dialogue: 1,{t1},{t2},RasiTitle,,0,0,0,,{{\\pos(540,860)}}இன்றைய ராசி பலன்")
             wrapped = _wrap_tamil(seg.text, max_chars=19)
             events.append(f"Dialogue: 1,{t1},{t2},Prediction,,0,0,0,,{{\\pos(540,1150)}}{wrapped}")
-            events.append(f"Dialogue: 1,{t1},{t2},Lucky,,0,0,0,,உங்கள் ராசிக்கு கீழே பாருங்கள்")
+            panch_line = (
+                f"நட்சத்திரம்: {p['nakshatram']}  •  சந்திராஷ்டமம்: {p['chandrashtamam']}"
+                if p
+                else "உங்கள் ராசிக்கு கீழே பாருங்கள்"
+            )
+            events.append(f"Dialogue: 1,{t1},{t2},Lucky,,0,0,0,,{panch_line}")
         elif seg.kind == "rasi":
             idx_str = f"{seg.rasi_index:02d} / 12"
             events.append(f"Dialogue: 1,{t1},{t2},Badge,,0,0,0,,{idx_str}")

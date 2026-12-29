@@ -6,6 +6,8 @@ import datetime
 import hashlib
 from dataclasses import dataclass
 
+from panchangam import compute_tamil_panchangam
+
 
 @dataclass(frozen=True)
 class RasiInfo:
@@ -85,10 +87,11 @@ FALLBACK_PREDICTIONS = [
 
 
 def get_day_context(target_date: datetime.date) -> dict:
-    """Return Tamil date formatting and planetary weekday theme."""
+    """Return Tamil date formatting, weekday theme, and astronomical Panchangam."""
     wd_tamil, lord, lucky_day_color, bg_top, bg_bot = WEEKDAYS_TAMIL[target_date.weekday()]
     month_tamil = MONTHS_TAMIL[target_date.month]
     date_tamil = f"{month_tamil} {target_date.day}, {target_date.year}"
+    panchangam = compute_tamil_panchangam(target_date)
     return {
         "iso_date": target_date.isoformat(),
         "date_tamil": date_tamil,
@@ -97,7 +100,23 @@ def get_day_context(target_date: datetime.date) -> dict:
         "day_lucky_color": lucky_day_color,
         "bg_top": bg_top,
         "bg_bot": bg_bot,
+        "panchangam": panchangam,
     }
+
+
+def build_varied_title(target_date: datetime.date, ctx: dict, lucky_rasi: str) -> str:
+    """Rotate non-repetitive, high-CTR Tamil Shorts titles grounded in today's Panchangam."""
+    p = ctx["panchangam"]
+    variant = target_date.toordinal() % 4
+    if variant == 0:
+        title = f"{lucky_rasi} அதிர்ஷ்டம்! ✨ | {ctx['date_tamil']} ராசி பலன் #Shorts"
+    elif variant == 1:
+        title = f"உஷார்! {p['chandrashtamam']} ராசிக்கு இன்று கவனம் ⚠️ | {ctx['weekday_tamil']} பலன் #Shorts"
+    elif variant == 2:
+        title = f"{p['nakshatram']} நட்சத்திரம் 🌟 | {ctx['date_tamil']} ராசி பலன் #Shorts"
+    else:
+        title = f"இன்று உங்கள் ராசிக்கு எப்படி? 🔮 | {ctx['date_tamil']} பலன் #Shorts"
+    return title[:98]
 
 
 def generate_fallback_palan(target_date: datetime.date) -> dict:
@@ -122,13 +141,15 @@ def generate_fallback_palan(target_date: datetime.date) -> dict:
             "lucky_color": color,
         })
 
+    lucky_rasi = items[day_offset % 12]["rasi"]
     return {
         "date": ctx["iso_date"],
         "date_tamil": ctx["date_tamil"],
         "weekday_tamil": ctx["weekday_tamil"],
+        "panchangam": ctx["panchangam"],
         "hook": f"{ctx['date_tamil']}, இன்றைய ராசி பலன்கள்!",
         "outro": "நல்லதே நடக்கும்! தினசரி ராசி பலனுக்கு நமது சேனலை சப்ஸ்கிரைப் செய்யுங்கள்.",
-        "title": f"{ctx['date_tamil']} இன்றைய ராசி பலன் | {ctx['weekday_tamil']} #Shorts",
+        "title": build_varied_title(target_date, ctx, lucky_rasi),
         "items": items,
         "source": "panchangam-fallback",
     }

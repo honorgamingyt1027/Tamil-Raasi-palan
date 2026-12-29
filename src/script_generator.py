@@ -7,7 +7,7 @@ import json
 import os
 import requests
 
-from rasi_data import RASIS, generate_fallback_palan, get_day_context
+from rasi_data import RASIS, build_varied_title, generate_fallback_palan, get_day_context
 
 
 GEMINI_CANDIDATE_MODELS = [
@@ -58,14 +58,17 @@ def generate_daily_script(target_date: datetime.date) -> dict:
         return generate_fallback_palan(target_date)
 
     ctx = get_day_context(target_date)
+    p = ctx["panchangam"]
     rasi_list = ", ".join(f"{r.index}. {r.tamil_name}" for r in RASIS)
 
     prompt = f"""You are an experienced Tamil astrologer creating a crisp, natural, uplifting daily Rasi Palan YouTube Short.
 Date: {ctx['date_tamil']} ({ctx['weekday_tamil']}), Planetary Ruler: {ctx['planet_lord']}.
+Today's Panchangam: Nakshatram={p['nakshatram']}, Thithi={p['thithi']}, Chandrashtamam={p['chandrashtamam']}.
 
 Return ONLY valid JSON with this exact schema:
 {{
   "hook": "Very short 3-5 word Tamil opening hook (e.g. 'இன்றைய ராசி பலன்கள்!') so மேஷம் starts within 2 seconds",
+  "lucky_rasi": "Name of the luckiest Rasi today in Tamil (e.g. 'சிம்மம்')",
   "outro": "1 short uplifting Tamil sign-off asking viewers to subscribe & comment their Rasi (max 12 words)",
   "items": [
     {{
@@ -80,9 +83,10 @@ Return ONLY valid JSON with this exact schema:
 
 Rules:
 - Include all 12 Rasis in exact order: {rasi_list}.
+- Reflect today's Panchangam naturally: give {p['chandrashtamam']} calm, practical caution advice since it has Chandrashtamam today.
 - Use pure, natural, spoken-friendly Tamil (avoid robotic literal translations).
 - Make each Rasi's prediction distinct and varied (career, finance, family, health, travel, peace).
-- Keep each prediction concise so all 12 Rasis fit comfortably in a 50-second YouTube Short.
+- Keep each prediction concise so all 12 Rasis fit comfortably in a YouTube Short.
 """
 
     payload = {
@@ -115,13 +119,15 @@ Rules:
                 "lucky_color": str(item.get("lucky_color", ctx["day_lucky_color"])).strip(),
             })
 
+        lucky_rasi = str(parsed.get("lucky_rasi", normalized_items[0]["rasi"])).strip()
         return {
             "date": ctx["iso_date"],
             "date_tamil": ctx["date_tamil"],
             "weekday_tamil": ctx["weekday_tamil"],
+            "panchangam": p,
             "hook": str(parsed["hook"]).strip(),
             "outro": str(parsed["outro"]).strip(),
-            "title": f"{ctx['date_tamil']} இன்றைய ராசி பலன் | {ctx['weekday_tamil']} #Shorts",
+            "title": build_varied_title(target_date, ctx, lucky_rasi),
             "items": normalized_items,
             "source": used_model,
         }

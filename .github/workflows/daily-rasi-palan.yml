@@ -2,10 +2,18 @@ name: Daily Tamil Rasi Palan Short
 
 on:
   schedule:
-    # Runs daily at 23:45 UTC (05:15 AM IST, buffering GitHub's morning queue)
-    - cron: "45 23 * * *"
+    # Runs nightly at 16:30 UTC (10:00 PM IST) to prepare tomorrow's Short and schedule 05:30 AM IST publish
+    - cron: "30 16 * * *"
   workflow_dispatch:
     inputs:
+      target_mode:
+        description: "Generate for tomorrow (scheduled 5:30 AM) or today (immediate)"
+        required: true
+        default: "today"
+        type: choice
+        options:
+          - today
+          - tomorrow
       privacy_status:
         description: "YouTube privacy status"
         required: true
@@ -40,10 +48,16 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
-      - name: Generate daily Tamil Rasi Palan Short
+      - name: Generate Tamil Rasi Palan Short
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python src/main.py --output-dir output
+        run: |
+          MODE="${{ github.event.inputs.target_mode || 'tomorrow' }}"
+          if [ "$MODE" = "tomorrow" ]; then
+            python src/main.py --tomorrow --output-dir output
+          else
+            python src/main.py --output-dir output
+          fi
 
       - name: Upload Short artifact (for preview/backup)
         uses: actions/upload-artifact@v4
@@ -64,5 +78,11 @@ jobs:
           fi
           VIDEO_FILE=$(ls output/rasi_palan_*.mp4 | head -n 1)
           META_FILE=$(ls output/metadata_*.json | head -n 1)
+          DATE_STR=$(basename "$VIDEO_FILE" .mp4 | sed 's/rasi_palan_//')
+          MODE="${{ github.event.inputs.target_mode || 'tomorrow' }}"
           PRIVACY="${{ github.event.inputs.privacy_status || vars.YOUTUBE_PRIVACY || 'private' }}"
-          python scripts/upload_youtube.py --video "$VIDEO_FILE" --metadata "$META_FILE" --privacy "$PRIVACY"
+          if [ "$MODE" = "tomorrow" ] && [ "$PRIVACY" = "public" ]; then
+            python scripts/upload_youtube.py --video "$VIDEO_FILE" --metadata "$META_FILE" --privacy private --publish-at "${DATE_STR}T05:30:00+05:30"
+          else
+            python scripts/upload_youtube.py --video "$VIDEO_FILE" --metadata "$META_FILE" --privacy "$PRIVACY"
+          fi

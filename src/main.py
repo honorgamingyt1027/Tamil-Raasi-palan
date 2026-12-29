@@ -29,12 +29,24 @@ def build_metadata(script: dict) -> dict:
         f"• {item['rasi']}: {item['prediction']} (அதிர்ஷ்ட எண்: {item['lucky_number']}, நிறம்: {item['lucky_color']})"
         for item in script["items"]
     )
+    p = script.get("panchangam", {})
+    panch_block = ""
+    if p:
+        panch_block = (
+            f"📅 பஞ்சாங்கம்:\n"
+            f"• நட்சத்திரம்: {p['nakshatram']}\n"
+            f"• திதி: {p['thithi']}\n"
+            f"• சந்திராஷ்டமம்: {p['chandrashtamam']}\n"
+            f"• நல்ல நேரம்: {p['nalla_neram']}\n"
+            f"• ராகு காலம்: {p['rahu_kalam']}\n\n"
+        )
     description = (
         f"{script['date_tamil']} ({script['weekday_tamil']}) - இன்றைய 12 ராசிகளுக்கான ராசி பலன்கள்.\n\n"
+        f"{panch_block}"
         f"{rasi_lines}\n\n"
         "உங்கள் ராசி என்ன என்பதை கமெண்டில் பதிவிடுங்கள்!\n"
         "தினசரி தமிழ் ராசி பலனுக்கு Subscribe செய்யுங்கள்.\n\n"
-        "#RasiPalan #TamilRasiPalan #TodayRasiPalan #DailyHoroscope #TamilShorts #Shorts #இன்றையராசிபலன்"
+        "#RasiPalan #TamilRasiPalan #TodayRasiPalan #Panchangam #TamilShorts #Shorts #இன்றையராசிபலன்"
     )
     return {
         "title": script["title"][:100],
@@ -60,12 +72,18 @@ def build_metadata(script: dict) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate daily Tamil Rasi Palan YouTube Short")
     parser.add_argument("--date", help="Target date YYYY-MM-DD (default: today IST)")
+    parser.add_argument("--tomorrow", action="store_true", help="Generate for tomorrow IST")
     parser.add_argument("--voice", default=DEFAULT_VOICE, help="edge-tts Tamil voice")
     parser.add_argument("--rate", default=DEFAULT_RATE, help="Speech rate (e.g. +12%%)")
     parser.add_argument("--output-dir", default="output", help="Output directory")
     args = parser.parse_args()
 
-    target_date = datetime.date.fromisoformat(args.date) if args.date else _ist_today()
+    if args.date:
+        target_date = datetime.date.fromisoformat(args.date)
+    elif args.tomorrow:
+        target_date = _ist_today() + datetime.timedelta(days=1)
+    else:
+        target_date = _ist_today()
     out_dir = Path(args.output_dir)
     work_dir = out_dir / f"work_{target_date.isoformat()}"
     work_dir.mkdir(parents=True, exist_ok=True)

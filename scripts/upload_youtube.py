@@ -13,7 +13,7 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
 
-def upload_video(video_path: Path, meta_path: Path, privacy: str) -> str:
+def upload_video(video_path: Path, meta_path: Path, privacy: str, publish_at: str | None = None) -> str:
     client_id = os.environ["YOUTUBE_CLIENT_ID"]
     client_secret = os.environ["YOUTUBE_CLIENT_SECRET"]
     refresh_token = os.environ["YOUTUBE_REFRESH_TOKEN"]
@@ -31,6 +31,15 @@ def upload_video(video_path: Path, meta_path: Path, privacy: str) -> str:
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     youtube = build("youtube", "v3", credentials=creds)
 
+    # YouTube API requires privacyStatus='private' whenever publishAt is specified.
+    effective_privacy = "private" if publish_at else privacy
+    status_body: dict = {
+        "privacyStatus": effective_privacy,
+        "selfDeclaredMadeForKids": False,
+    }
+    if publish_at:
+        status_body["publishAt"] = publish_at
+
     body = {
         "snippet": {
             "title": meta["title"],
@@ -40,10 +49,7 @@ def upload_video(video_path: Path, meta_path: Path, privacy: str) -> str:
             "defaultLanguage": meta.get("defaultLanguage", "ta"),
             "defaultAudioLanguage": meta.get("defaultAudioLanguage", "ta"),
         },
-        "status": {
-            "privacyStatus": privacy,
-            "selfDeclaredMadeForKids": False,
-        },
+        "status": status_body,
     }
 
     media = MediaFileUpload(str(video_path), chunksize=-1, resumable=True, mimetype="video/mp4")
@@ -56,7 +62,8 @@ def upload_video(video_path: Path, meta_path: Path, privacy: str) -> str:
             print(f"Upload progress: {int(status.progress() * 100)}%")
 
     video_id = response["id"]
-    print(f"Uploaded successfully! Video ID: {video_id} (privacy={privacy})")
+    sched_info = f", publishAt={publish_at}" if publish_at else ""
+    print(f"Uploaded successfully! Video ID: {video_id} (privacy={effective_privacy}{sched_info})")
     return video_id
 
 
@@ -70,9 +77,14 @@ def main() -> int:
         choices=["private", "unlisted", "public"],
         help="YouTube privacy status (default: private for safety)",
     )
+    parser.add_argument(
+        "--publish-at",
+        default=None,
+        help="Optional ISO-8601 scheduled publish time (e.g. 2026-12-30T05:30:00+05:30)",
+    )
     args = parser.parse_args()
 
-    upload_video(Path(args.video), Path(args.metadata), args.privacy)
+    upload_video(Path(args.video), Path(args.metadata), args.privacy, args.publish_at)
     return 0
 
 
