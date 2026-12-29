@@ -15,6 +15,33 @@ import edge_tts
 import requests
 
 
+VOICE_BANK_DIR = Path(__file__).resolve().parent.parent / "voice_bank"
+AUDIO_EXTS = (".mp3", ".wav", ".m4a", ".ogg", ".flac")
+
+
+def _find_voice_clip(stem: str) -> Path | None:
+    if not VOICE_BANK_DIR.exists():
+        return None
+    for ext in AUDIO_EXTS:
+        candidate = VOICE_BANK_DIR / f"{stem}{ext}"
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def _normalize_human_clip(src_path: Path, dst_mp3: Path) -> None:
+    """Trim leading/trailing silence and normalize loudness so clips stitch seamlessly."""
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-v", "error",
+            "-i", str(src_path),
+            "-af", "silenceremove=start_periods=1:start_threshold=-40dB:stop_periods=-1:stop_duration=0.25:stop_threshold=-40dB,loudnorm=I=-16:TP=-1.5:LRA=11",
+            "-ar", "24000", "-ac", "1",
+            "-c:a", "libmp3lame", "-b:a", "128k",
+            str(dst_mp3),
+        ],
+        check=True,
+    )
 DEFAULT_VOICE = "ta-IN-ValluvarNeural"  # Calm, natural male Tamil voice (fallback)
 DEFAULT_RATE = "+2%"
 DEFAULT_PITCH = "-2Hz"
@@ -59,11 +86,15 @@ def _build_raw_segments(script: dict, tts_dir: Path) -> list[dict]:
             "lucky_number": None,
             "lucky_color": None,
             "symbol": "✦",
+            "clip_stems": ["hook"],
             "file": tts_dir / "00_hook.mp3",
         }
     ]
     for item in script["items"]:
         idx = item["index"]
+        stems = [f"rasi_{idx:02d}"]
+        if item.get("pred_clip_id"):
+            stems.append(item["pred_clip_id"])
         raw_segments.append({
             "kind": "rasi",
             "label": item["rasi"],
@@ -73,6 +104,7 @@ def _build_raw_segments(script: dict, tts_dir: Path) -> list[dict]:
             "lucky_number": item["lucky_number"],
             "lucky_color": item["lucky_color"],
             "symbol": item["symbol"],
+            "clip_stems": stems,
             "file": tts_dir / f"{idx:02d}_{item['english'].lower()}.mp3",
         })
     raw_segments.append({
@@ -84,6 +116,7 @@ def _build_raw_segments(script: dict, tts_dir: Path) -> list[dict]:
         "lucky_number": None,
         "lucky_color": None,
         "symbol": "🙏",
+        "clip_stems": ["outro"],
         "file": tts_dir / "99_outro.mp3",
     })
     return raw_segments
@@ -211,7 +244,34 @@ def _synthesize_with_edge_tts(
     pitch: str,
     gap_sec: float,
 ) -> tuple[Path, list[TimedSegment], float]:
-    asyncio.run(_synth_all([(s["spoken"], s["file"]) for s in raw_segments], voice, rate, pitch))
+    pending_tts: list[tuple[str, Path]] = []
+    human_used = 0
+    for seg in raw_segments:
+        stems = seg.get("clip_stems", [])
+        clips = [_find_voice_clip(st) for st in stems]
+        if stems and all(c is not None for c in clips):
+            if len(clips) == 1:
+                _normalize_human_clip(clips[0], seg["file"])  # type: ignore[arg-type]
+            else:
+                parts: list[Path] = []
+                for j, c in enumerate(clips):
+                    part_mp3 = tts_dir / f"{seg['file'].stem}_p{j}.mp3"
+                    _normalize_human_clip(c, part_mp3)  # type: ignore[arg-type]
+                    parts.append(part_mp3)
+                sub_list = tts_dir / f"{seg['file'].stem}_parts.txt"
+                sub_list.write_text("\n".join(f"file '{p.resolve().as_posix()}'" for p in parts), encoding="utf-8")
+                subprocess.run(
+                    ["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(sub_list), "-c:a", "libmp3lame", "-b:a", "128k", str(seg["file"])],
+                    check=True,
+                )
+            human_used += 1
+        else:
+            pending_tts.append((seg["spoken"], seg["file"]))
+
+    if human_used:
+        print(f"[tts] Using your recorded voice_bank clips for {human_used}/{len(raw_segments)} segments.")
+    if pending_tts:
+        asyncio.run(_synth_all(pending_tts, voice, rate, pitch))
 
     gap_file = tts_dir / "gap.mp3"
     subprocess.run(
