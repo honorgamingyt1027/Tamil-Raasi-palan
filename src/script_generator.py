@@ -7,7 +7,8 @@ import json
 import os
 import requests
 
-from rasi_data import RASIS, build_varied_title, generate_fallback_palan, get_day_context
+from rasi_data import FALLBACK_PREDICTIONS, RASIS, build_varied_title, generate_fallback_palan, get_day_context
+from tts_engine import VOICE_BANK_DIR, _find_voice_clip
 
 
 GEMINI_CANDIDATE_MODELS = [
@@ -61,7 +62,44 @@ def generate_daily_script(target_date: datetime.date) -> dict:
     p = ctx["panchangam"]
     rasi_list = ", ".join(f"{r.index}. {r.tamil_name}" for r in RASIS)
 
-    prompt = f"""You are an experienced Tamil astrologer creating a crisp, natural, uplifting daily Rasi Palan YouTube Short.
+    recorded_preds = [
+        i + 1 for i in range(len(FALLBACK_PREDICTIONS))
+        if _find_voice_clip(f"pred_{i + 1:02d}") is not None
+    ]
+    use_voice_bank = len(recorded_preds) >= 12 and _find_voice_clip("rasi_01") is not None
+
+    if use_voice_bank:
+        bank_lines = "\n".join(f"{idx}: {FALLBACK_PREDICTIONS[idx - 1]}" for idx in recorded_preds)
+        prompt = f"""You are an experienced Tamil astrologer curating a daily Rasi Palan YouTube Short using pre-recorded human voice clips.
+Date: {ctx['date_tamil']} ({ctx['weekday_tamil']}), Planetary Ruler: {ctx['planet_lord']}.
+Today's Panchangam: Nakshatram={p['nakshatram']}, Thithi={p['thithi']}, Chandrashtamam={p['chandrashtamam']}.
+
+Available pre-recorded Tamil forecast clips (ID: Tamil text):
+{bank_lines}
+
+Return ONLY valid JSON with this exact schema:
+{{
+  "hook": "இன்றைய ராசி பலன்கள்!",
+  "lucky_rasi": "Name of the luckiest Rasi today in Tamil",
+  "outro": "நல்லதே நடக்கும்! தினசரி ராசி பலனுக்கு நமது சேனலை சப்ஸ்கிரைப் செய்யுங்கள்.",
+  "items": [
+    {{
+      "index": 1,
+      "rasi": "மேஷம்",
+      "clip_id": 12,
+      "lucky_number": 5,
+      "lucky_color": "மஞ்சள்"
+    }}
+  ]
+}}
+
+Rules:
+- Include all 12 Rasis in exact order: {rasi_list}.
+- Choose 12 DIFFERENT clip_id values from the available IDs above (no duplicates).
+- Give {p['chandrashtamam']} a cautious clip (like ID 5, 10, 20, 24, 27, or 30) since it has Chandrashtamam today.
+"""
+    else:
+        prompt = f"""You are an experienced Tamil astrologer creating a crisp, natural, uplifting daily Rasi Palan YouTube Short.
 Date: {ctx['date_tamil']} ({ctx['weekday_tamil']}), Planetary Ruler: {ctx['planet_lord']}.
 Today's Panchangam: Nakshatram={p['nakshatram']}, Thithi={p['thithi']}, Chandrashtamam={p['chandrashtamam']}.
 
@@ -109,15 +147,23 @@ Rules:
         normalized_items = []
         for r in RASIS:
             item = items_by_idx[r.index]
-            normalized_items.append({
+            entry: dict = {
                 "index": r.index,
                 "rasi": r.tamil_name,
                 "english": r.english_name,
                 "symbol": r.symbol,
-                "prediction": str(item["prediction"]).strip(),
                 "lucky_number": int(item.get("lucky_number", (r.index % 9) + 1)),
                 "lucky_color": str(item.get("lucky_color", ctx["day_lucky_color"])).strip(),
-            })
+            }
+            if use_voice_bank and "clip_id" in item:
+                cid = int(item["clip_id"])
+                if cid not in recorded_preds:
+                    cid = recorded_preds[(r.index - 1) % len(recorded_preds)]
+                entry["prediction"] = FALLBACK_PREDICTIONS[cid - 1]
+                entry["pred_clip_id"] = f"pred_{cid:02d}"
+            else:
+                entry["prediction"] = str(item["prediction"]).strip()
+            normalized_items.append(entry)
 
         lucky_rasi = str(parsed.get("lucky_rasi", normalized_items[0]["rasi"])).strip()
         return {
