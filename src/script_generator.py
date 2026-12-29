@@ -65,7 +65,7 @@ Date: {ctx['date_tamil']} ({ctx['weekday_tamil']}), Planetary Ruler: {ctx['plane
 
 Return ONLY valid JSON with this exact schema:
 {{
-  "hook": "1 short natural Tamil greeting mentioning the date & weekday (max 14 words)",
+  "hook": "Very short 3-5 word Tamil opening hook (e.g. 'இன்றைய ராசி பலன்கள்!') so மேஷம் starts within 2 seconds",
   "outro": "1 short uplifting Tamil sign-off asking viewers to subscribe & comment their Rasi (max 12 words)",
   "items": [
     {{

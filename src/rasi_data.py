@@ -126,7 +126,7 @@ def generate_fallback_palan(target_date: datetime.date) -> dict:
         "date": ctx["iso_date"],
         "date_tamil": ctx["date_tamil"],
         "weekday_tamil": ctx["weekday_tamil"],
-        "hook": f"வணக்கம்! {ctx['date_tamil']} {ctx['weekday_tamil']}, இன்றைய பன்னிரண்டு ராசிகளுக்கான சுருக்கமான ராசி பலன்கள்.",
+        "hook": f"{ctx['date_tamil']}, இன்றைய ராசி பலன்கள்!",
         "outro": "நல்லதே நடக்கும்! தினசரி ராசி பலனுக்கு நமது சேனலை சப்ஸ்கிரைப் செய்யுங்கள்.",
         "title": f"{ctx['date_tamil']} இன்றைய ராசி பலன் | {ctx['weekday_tamil']} #Shorts",
         "items": items,

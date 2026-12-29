@@ -2,8 +2,8 @@ name: Daily Tamil Rasi Palan Short
 
 on:
   schedule:
-    # Runs daily at 00:15 UTC (05:45 AM IST)
-    - cron: "15 0 * * *"
+    # Runs daily at 23:45 UTC (05:15 AM IST, buffering GitHub's morning queue)
+    - cron: "45 23 * * *"
   workflow_dispatch:
     inputs:
       privacy_status:
