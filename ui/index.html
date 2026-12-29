@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nalla Neram — Tamil Rasi Palan Studio</title>
+  <style>
+    :root { --bg: #0b1024; --card: #121936; --border: #27325c; --text: #eef2ff; --muted: #94a3b8; --gold: #fbbf24; --accent: #6366f1; --ok: #10b981; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: radial-gradient(circle at top, #172047, var(--bg)); color: var(--text); min-height: 100vh; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 16px 28px; border-bottom: 1px solid var(--border); background: rgba(11,16,36,0.85); backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 10; }
+    h1 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+    .pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(251,191,36,0.14); color: var(--gold); border: 1px solid rgba(251,191,36,0.35); }
+    main { max-width: 1180px; margin: 24px auto; padding: 0 20px; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 22px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+    h2 { margin: 0 0 14px; font-size: 16px; color: var(--gold); }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+    input, select { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: #0c1229; color: var(--text); font-size: 14px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    button { margin-top: 14px; padding: 10px 16px; border-radius: 10px; border: none; font-weight: 600; cursor: pointer; font-size: 14px; }
+    .btn-primary { background: linear-gradient(135deg, #6366f1, #4f46e5); color: white; width: 100%; }
+    .btn-secondary { background: #1e294f; color: var(--text); border: 1px solid var(--border); }
+    .btn-ok { background: #059669; color: white; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .status-bar { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #0c1229; border: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+    video { width: 100%; max-height: 520px; border-radius: 14px; background: #000; border: 1px solid var(--border); }
+    .rasi-list { max-height: 260px; overflow-y: auto; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; font-size: 13px; }
+    .rasi-item { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    .actions-row { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+    a.link { color: #93c5fd; text-decoration: none; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Nalla Neram <span class="pill">Standalone Studio &bull; ₹0</span></h1>
+    <div style="display:flex;gap:14px;align-items:center;">
+      <span class="pill" style="color:#a7f3d0;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);">Cloud Cron: 5:45 AM IST</span>
+      <a id="ghLink" class="link" href="https://github.com/honorgamingyt1027/Tamil-Raasi-palan/actions" target="_blank">GitHub Actions &rarr;</a>
+    </div>
+  </header>
+
+  <main>
+    <div style="display:flex;flex-direction:column;gap:20px;">
+      <div class="card">
+        <h2>Generate Daily Tamil Rasi Palan Short</h2>
+        <div class="row">
+          <div>
+            <label>Target Date (IST)</label>
+            <input type="date" id="targetDate" />
+          </div>
+          <div>
+            <label>Tamil Voice</label>
+            <select id="voice">
+              <option value="ta-IN-ValluvarNeural">Valluvar (Male, Natural)</option>
+              <option value="ta-IN-PallaviNeural">Pallavi (Female)</option>
+              <option value="ta-SG-VenbaNeural">Venba (Female, SG)</option>
+            </select>
+          </div>
+        </div>
+        <button id="genBtn" class="btn-primary" onclick="generateShort()">Generate Short Video</button>
+        <div class="status-bar" id="jobStatus">Ready</div>
+      </div>
+
+      <div class="card">
+        <h2>Standalone Settings (Local Only)</h2>
+        <label>Gemini API Key (Optional — fresh daily Tamil scripts)</label>
+        <input type="password" id="geminiKey" placeholder="AIza... (leave blank to keep existing)" />
+        <div class="row">
+          <div>
+            <label>YouTube Client ID</label>
+            <input type="text" id="ytClientId" placeholder="Optional for local upload" />
+          </div>
+          <div>
+            <label>YouTube Client Secret</label>
+            <input type="password" id="ytClientSecret" placeholder="Optional for local upload" />
+          </div>
+        </div>
+        <label>YouTube Refresh Token</label>
+        <input type="password" id="ytRefreshToken" placeholder="Optional for local upload" />
+        <button class="btn-secondary" onclick="saveConfig()">Save Settings</button>
+        <div class="status-bar" id="cfgStatus">Settings loaded</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Preview &amp; Upload</h2>
+      <div class="row" style="margin-bottom:12px;">
+        <select id="videoSelect" onchange="selectVideo()"></select>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="privacySelect">
+            <option value="public">Public</option>
+            <option value="private">Private</option>
+            <option value="unlisted">Unlisted</option>
+          </select>
+          <button class="btn-ok" style="margin-top:0;white-space:nowrap;" onclick="uploadSelected()">Upload</button>
+        </div>
+      </div>
+      <video id="player" controls playsinline></video>
+      <div class="status-bar" id="uploadStatus">Select a rendered Short to preview.</div>
+      <div class="rasi-list" id="rasiList"></div>
+    </div>
+  </main>
+
+  <script>
+    let outputs = [];
+    let pollTimer = null;
+
+    async function loadStatus() {
+      const res = await fetch('/api/status');
+      const data = await res.json();
+      if (!document.getElementById('targetDate').value) {
+        document.getElementById('targetDate').value = data.today_ist;
+      }
+      document.getElementById('voice').value = data.config.voice || 'ta-IN-ValluvarNeural';
+      document.getElementById('cfgStatus').textContent =
+        `Gemini Key: ${data.config.has_gemini_key ? 'Saved' : 'Not set (fallback active)'} | YouTube OAuth: ${data.config.has_youtube_creds ? 'Connected' : 'Not set'}`;
+      if (data.config.github_repo_url) {
+        document.getElementById('ghLink').href = data.config.github_repo_url + '/actions';
+      }
+
+      const job = data.job;
+      const genBtn = document.getElementById('genBtn');
+      genBtn.disabled = job.running;
+      document.getElementById('jobStatus').textContent = job.error ? `Error: ${job.error}` : job.step;
+
+      if (job.running && !pollTimer) {
+        pollTimer = setInterval(loadStatus, 2000);
+      } else if (!job.running && pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+
+      outputs = data.outputs || [];
+      const sel = document.getElementById('videoSelect');
+      const prev = sel.value;
+      sel.innerHTML = outputs.map(o => `<option value="${o.date}">${o.date} (${o.size_mb} MB)</option>`).join('');
+      if (prev && outputs.some(o => o.date === prev)) sel.value = prev;
+      selectVideo();
+    }
+
+    function selectVideo() {
+      const date = document.getElementById('videoSelect').value;
+      const item = outputs.find(o => o.date === date);
+      const player = document.getElementById('player');
+      const list = document.getElementById('rasiList');
+      if (!item) {
+        player.removeAttribute('src');
+        list.innerHTML = '';
+        return;
+      }
+      if (player.getAttribute('src') !== item.video_url) {
+        player.src = item.video_url;
+      }
+      if (item.script && item.script.items) {
+        list.innerHTML = item.script.items
+          .map(r => `<div class="rasi-item"><strong>${r.rasi}</strong>: ${r.prediction} <span style="color:#94a3b8;">(எண் ${r.lucky_number}, ${r.lucky_color})</span></div>`)
+          .join('');
+      }
+    }
+
+    async function generateShort() {
+      const date = document.getElementById('targetDate').value;
+      const voice = document.getElementById('voice').value;
+      await fetch('/api/generate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({date, voice})
+      });
+      loadStatus();
+    }
+
+    async function saveConfig() {
+      const payload = {
+        voice: document.getElementById('voice').value,
+        gemini_api_key: document.getElementById('geminiKey').value || undefined,
+        youtube_client_id: document.getElementById('ytClientId').value || undefined,
+        youtube_client_secret: document.getElementById('ytClientSecret').value || undefined,
+        youtube_refresh_token: document.getElementById('ytRefreshToken').value || undefined,
+      };
+      await fetch('/api/config', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      loadStatus();
+    }
+
+    async function uploadSelected() {
+      const date = document.getElementById('videoSelect').value;
+      const privacy = document.getElementById('privacySelect').value;
+      if (!date) return;
+      document.getElementById('uploadStatus').textContent = 'Uploading to YouTube...';
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({date, privacy})
+      });
+      const data = await res.json();
+      document.getElementById('uploadStatus').innerHTML = data.ok
+        ? `Uploaded! <a class="link" href="${data.url}" target="_blank">${data.url}</a> (${data.privacy})`
+        : `Upload failed: ${data.error}`;
+    }
+
+    loadStatus();
+  </script>
+</body>
+</html>

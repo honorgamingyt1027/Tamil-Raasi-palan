@@ -2,4 +2,5 @@ output/
 __pycache__/
 *.pyc
 client_secret*.json
+studio_config.json
 .env
