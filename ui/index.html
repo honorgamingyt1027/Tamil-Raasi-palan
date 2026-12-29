@@ -5,14 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nalla Neram — Tamil Rasi Palan Studio</title>
   <style>
-    :root { --bg: #0b1024; --card: #121936; --border: #27325c; --text: #eef2ff; --muted: #94a3b8; --gold: #fbbf24; --accent: #6366f1; --ok: #10b981; }
+    :root { --bg: #0b1024; --card: #121936; --border: #27325c; --text: #eef2ff; --muted: #94a3b8; --gold: #fbbf24; --accent: #6366f1; --ok: #10b981; --danger: #ef4444; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: radial-gradient(circle at top, #172047, var(--bg)); color: var(--text); min-height: 100vh; }
-    header { display: flex; justify-content: space-between; align-items: center; padding: 16px 28px; border-bottom: 1px solid var(--border); background: rgba(11,16,36,0.85); backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 10; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 28px; border-bottom: 1px solid var(--border); background: rgba(11,16,36,0.88); backdrop-filter: blur(8px); position: sticky; top: 0; z-index: 10; flex-wrap: wrap; gap: 12px; }
     h1 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 10px; }
     .pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(251,191,36,0.14); color: var(--gold); border: 1px solid rgba(251,191,36,0.35); }
-    main { max-width: 1180px; margin: 24px auto; padding: 0 20px; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 22px; }
-    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .tabs { display: flex; gap: 8px; }
+    .tab-btn { margin-top: 0; padding: 8px 14px; border-radius: 10px; background: #161f42; color: var(--muted); border: 1px solid var(--border); font-weight: 600; cursor: pointer; font-size: 13px; }
+    .tab-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+    main { max-width: 1180px; margin: 24px auto; padding: 0 20px; }
+    .grid-2 { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 22px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
     h2 { margin: 0 0 14px; font-size: 16px; color: var(--gold); }
     label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
@@ -22,89 +26,159 @@
     .btn-primary { background: linear-gradient(135deg, #6366f1, #4f46e5); color: white; width: 100%; }
     .btn-secondary { background: #1e294f; color: var(--text); border: 1px solid var(--border); }
     .btn-ok { background: #059669; color: white; }
+    .btn-rec { background: #dc2626; color: white; }
+    .btn-rec.recording { background: #f59e0b; color: #111827; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
     button:disabled { opacity: 0.55; cursor: not-allowed; }
     .status-bar { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #0c1229; border: 1px solid var(--border); font-size: 13px; color: var(--muted); }
     video { width: 100%; max-height: 520px; border-radius: 14px; background: #000; border: 1px solid var(--border); }
     .rasi-list { max-height: 260px; overflow-y: auto; margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; font-size: 13px; }
     .rasi-item { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
-    .actions-row { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
     a.link { color: #93c5fd; text-decoration: none; font-size: 13px; }
+    .hidden { display: none !important; }
+    .prompt-box { background: #0c1229; border: 1px solid var(--gold); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+    .tanglish-text { font-size: 24px; font-weight: 700; color: #fff; line-height: 1.4; margin: 10px 0 6px; }
+    .tamil-sub { font-size: 14px; color: var(--muted); }
+    .clip-table { max-height: 460px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .clip-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #0c1229; border: 1px solid var(--border); cursor: pointer; }
+    .clip-row.active { border-color: var(--gold); background: #172047; }
+    .badge-ok { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(16,185,129,0.16); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+    .badge-todo { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(148,163,184,0.14); color: var(--muted); }
   </style>
 </head>
 <body>
   <header>
     <h1>Nalla Neram <span class="pill">Standalone Studio &bull; ₹0</span></h1>
+    <div class="tabs">
+      <button class="tab-btn active" id="tabStudio" onclick="switchTab('studio')">Shorts Studio</button>
+      <button class="tab-btn" id="tabRecorder" onclick="switchTab('recorder')">Voice Recorder (Tanglish)</button>
+    </div>
     <div style="display:flex;gap:14px;align-items:center;">
-      <span class="pill" style="color:#a7f3d0;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);">Cloud Cron: 5:45 AM IST</span>
+      <span class="pill" style="color:#a7f3d0;border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);">Cloud Publish: 5:30 AM IST</span>
       <a id="ghLink" class="link" href="https://github.com/honorgamingyt1027/Tamil-Raasi-palan/actions" target="_blank">GitHub Actions &rarr;</a>
     </div>
   </header>
 
   <main>
-    <div style="display:flex;flex-direction:column;gap:20px;">
-      <div class="card">
-        <h2>Generate Daily Tamil Rasi Palan Short</h2>
-        <div class="row">
-          <div>
-            <label>Target Date (IST)</label>
-            <input type="date" id="targetDate" />
+    <!-- TAB 1: SHORTS STUDIO -->
+    <div id="viewStudio" class="grid-2">
+      <div style="display:flex;flex-direction:column;gap:20px;">
+        <div class="card">
+          <h2>Generate Daily Tamil Rasi Palan Short</h2>
+          <div class="row">
+            <div>
+              <label>Target Date (IST)</label>
+              <input type="date" id="targetDate" />
+            </div>
+            <div>
+              <label>Fallback AI Voice (for unrecorded clips)</label>
+              <select id="voice">
+                <option value="ta-IN-ValluvarNeural">Valluvar (Male, Natural)</option>
+                <option value="ta-IN-PallaviNeural">Pallavi (Female)</option>
+                <option value="ta-SG-VenbaNeural">Venba (Female, SG)</option>
+              </select>
+            </div>
           </div>
-          <div>
-            <label>Tamil Voice</label>
-            <select id="voice">
-              <option value="ta-IN-ValluvarNeural">Valluvar (Male, Natural)</option>
-              <option value="ta-IN-PallaviNeural">Pallavi (Female)</option>
-              <option value="ta-SG-VenbaNeural">Venba (Female, SG)</option>
-            </select>
-          </div>
+          <button id="genBtn" class="btn-primary" onclick="generateShort()">Generate Short Video</button>
+          <div class="status-bar" id="jobStatus">Ready</div>
         </div>
-        <button id="genBtn" class="btn-primary" onclick="generateShort()">Generate Short Video</button>
-        <div class="status-bar" id="jobStatus">Ready</div>
+
+        <div class="card">
+          <h2>Standalone Settings (Local Only)</h2>
+          <label>Gemini API Key (Optional — fresh daily Tamil scripts)</label>
+          <input type="password" id="geminiKey" placeholder="AIza... (leave blank to keep existing)" />
+          <div class="row">
+            <div>
+              <label>YouTube Client ID</label>
+              <input type="text" id="ytClientId" placeholder="Optional for local upload" />
+            </div>
+            <div>
+              <label>YouTube Client Secret</label>
+              <input type="password" id="ytClientSecret" placeholder="Optional for local upload" />
+            </div>
+          </div>
+          <label>YouTube Refresh Token</label>
+          <input type="password" id="ytRefreshToken" placeholder="Optional for local upload" />
+          <button class="btn-secondary" onclick="saveConfig()">Save Settings</button>
+          <div class="status-bar" id="cfgStatus">Settings loaded</div>
+        </div>
       </div>
 
       <div class="card">
-        <h2>Standalone Settings (Local Only)</h2>
-        <label>Gemini API Key (Optional — fresh daily Tamil scripts)</label>
-        <input type="password" id="geminiKey" placeholder="AIza... (leave blank to keep existing)" />
-        <div class="row">
-          <div>
-            <label>YouTube Client ID</label>
-            <input type="text" id="ytClientId" placeholder="Optional for local upload" />
-          </div>
-          <div>
-            <label>YouTube Client Secret</label>
-            <input type="password" id="ytClientSecret" placeholder="Optional for local upload" />
+        <h2>Preview &amp; Upload</h2>
+        <div class="row" style="margin-bottom:12px;">
+          <select id="videoSelect" onchange="selectVideo()"></select>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="privacySelect">
+              <option value="public">Public</option>
+              <option value="private">Private</option>
+              <option value="unlisted">Unlisted</option>
+            </select>
+            <button class="btn-ok" style="margin-top:0;white-space:nowrap;" onclick="uploadSelected()">Upload</button>
           </div>
         </div>
-        <label>YouTube Refresh Token</label>
-        <input type="password" id="ytRefreshToken" placeholder="Optional for local upload" />
-        <button class="btn-secondary" onclick="saveConfig()">Save Settings</button>
-        <div class="status-bar" id="cfgStatus">Settings loaded</div>
+        <video id="player" controls playsinline></video>
+        <div class="status-bar" id="uploadStatus">Select a rendered Short to preview.</div>
+        <div class="rasi-list" id="rasiList"></div>
       </div>
     </div>
 
-    <div class="card">
-      <h2>Preview &amp; Upload</h2>
-      <div class="row" style="margin-bottom:12px;">
-        <select id="videoSelect" onchange="selectVideo()"></select>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <select id="privacySelect">
-            <option value="public">Public</option>
-            <option value="private">Private</option>
-            <option value="unlisted">Unlisted</option>
-          </select>
-          <button class="btn-ok" style="margin-top:0;white-space:nowrap;" onclick="uploadSelected()">Upload</button>
+    <!-- TAB 2: TANGLISH VOICE RECORDER -->
+    <div id="viewRecorder" class="grid-2 hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h2 style="margin:0;">Record Your Real Voice (Tanglish)</h2>
+          <span class="pill" id="recProgress">0 / 50 Recorded</span>
         </div>
+        <div class="prompt-box">
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
+            <span id="clipStemLabel">hook.mp3</span>
+            <span id="clipCatLabel">Intro</span>
+          </div>
+          <div class="tanglish-text" id="clipTanglish">Loading...</div>
+          <div class="tamil-sub" id="clipTamil"></div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button id="recBtn" class="btn-rec" style="margin-top:0;flex:1;" onclick="toggleRecord()">Start Recording</button>
+          <button id="saveClipBtn" class="btn-ok" style="margin-top:0;flex:1;" disabled onclick="saveAndNext()">Save &amp; Next &rarr;</button>
+          <button id="delClipBtn" class="btn-secondary" style="margin-top:0;" onclick="deleteCurrentClip()">Delete</button>
+        </div>
+        <audio id="recPreview" controls style="width:100%;margin-top:14px;"></audio>
+        <div class="status-bar" id="recStatus">Click "Start Recording", read the Tanglish line clearly, then click "Save & Next".</div>
       </div>
-      <video id="player" controls playsinline></video>
-      <div class="status-bar" id="uploadStatus">Select a rendered Short to preview.</div>
-      <div class="rasi-list" id="rasiList"></div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <h2 style="margin:0;">All 50 Voice Clips</h2>
+          <select id="clipFilter" style="width:auto;padding:6px 10px;" onchange="renderClipList()">
+            <option value="all">All (50)</option>
+            <option value="todo">Remaining Only</option>
+            <option value="core">Intro, Outro &amp; 12 Rasis (14)</option>
+            <option value="pred">Forecasts (36)</option>
+          </select>
+        </div>
+        <div class="clip-table" id="clipTable"></div>
+      </div>
     </div>
   </main>
 
   <script>
     let outputs = [];
     let pollTimer = null;
+    let voiceClips = [];
+    let selectedStem = 'hook';
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let pendingBlob = null;
+
+    function switchTab(tab) {
+      const isRec = tab === 'recorder';
+      document.getElementById('viewStudio').classList.toggle('hidden', isRec);
+      document.getElementById('viewRecorder').classList.toggle('hidden', !isRec);
+      document.getElementById('tabStudio').classList.toggle('active', !isRec);
+      document.getElementById('tabRecorder').classList.toggle('active', isRec);
+      if (isRec) loadVoiceBank();
+    }
 
     async function loadStatus() {
       const res = await fetch('/api/status');
@@ -202,6 +276,121 @@
         : `Upload failed: ${data.error}`;
     }
 
+    async function loadVoiceBank() {
+      const res = await fetch('/api/voice-bank');
+      const data = await res.json();
+      voiceClips = data.clips || [];
+      document.getElementById('recProgress').textContent = `${data.recorded_count} / ${data.total_count} Recorded`;
+      if (!voiceClips.some(c => c.stem === selectedStem)) {
+        selectedStem = (voiceClips.find(c => !c.recorded) || voiceClips[0]).stem;
+      }
+      selectClip(selectedStem);
+      renderClipList();
+    }
+
+    function selectClip(stem) {
+      selectedStem = stem;
+      pendingBlob = null;
+      document.getElementById('saveClipBtn').disabled = true;
+      const clip = voiceClips.find(c => c.stem === stem);
+      if (!clip) return;
+      document.getElementById('clipStemLabel').textContent = `${clip.stem}.mp3`;
+      document.getElementById('clipCatLabel').textContent = clip.category;
+      document.getElementById('clipTanglish').textContent = `"${clip.tanglish}"`;
+      document.getElementById('clipTamil').textContent = `Screen text: ${clip.tamil}`;
+      const preview = document.getElementById('recPreview');
+      if (clip.recorded && clip.audio_url) {
+        preview.src = `${clip.audio_url}?t=${Date.now()}`;
+      } else {
+        preview.removeAttribute('src');
+      }
+      document.getElementById('delClipBtn').disabled = !clip.recorded;
+      renderClipList();
+    }
+
+    function renderClipList() {
+      const filter = document.getElementById('clipFilter').value;
+      const filtered = voiceClips.filter(c => {
+        if (filter === 'todo') return !c.recorded;
+        if (filter === 'core') return !c.stem.startsWith('pred_');
+        if (filter === 'pred') return c.stem.startsWith('pred_');
+        return true;
+      });
+      document.getElementById('clipTable').innerHTML = filtered.map(c => `
+        <div class="clip-row ${c.stem === selectedStem ? 'active' : ''}" onclick="selectClip('${c.stem}')">
+          <div style="min-width:0;">
+            <div style="font-size:13px;font-weight:600;">${c.stem}.mp3 <span style="color:#94a3b8;font-weight:400;">(${c.category})</span></div>
+            <div style="font-size:12px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.tanglish}</div>
+          </div>
+          <span class="${c.recorded ? 'badge-ok' : 'badge-todo'}">${c.recorded ? 'Saved' : 'Pending'}</span>
+        </div>
+      `).join('');
+    }
+
+    async function toggleRecord() {
+      const btn = document.getElementById('recBtn');
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        btn.textContent = 'Start Recording';
+        btn.classList.remove('recording');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recordedChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          stream.getTracks().forEach(t => t.stop());
+          pendingBlob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          document.getElementById('recPreview').src = URL.createObjectURL(pendingBlob);
+          document.getElementById('saveClipBtn').disabled = false;
+          document.getElementById('recStatus').textContent = 'Preview your recording above, then click "Save & Next".';
+        };
+        mediaRecorder.start();
+        btn.textContent = 'Stop Recording';
+        btn.classList.add('recording');
+        document.getElementById('recStatus').textContent = 'Recording... read the Tanglish line aloud, then click "Stop Recording".';
+      } catch (err) {
+        document.getElementById('recStatus').textContent = `Microphone error: ${err.message}`;
+      }
+    }
+
+    async function saveAndNext() {
+      if (!pendingBlob) return;
+      document.getElementById('recStatus').textContent = `Saving ${selectedStem}.mp3...`;
+      const res = await fetch(`/api/voice-bank/save?stem=${encodeURIComponent(selectedStem)}`, {
+        method: 'POST',
+        body: pendingBlob
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        document.getElementById('recStatus').textContent = `Save failed: ${data.error}`;
+        return;
+      }
+      await loadVoiceBank();
+      const nextTodo = voiceClips.find(c => !c.recorded);
+      if (nextTodo) {
+        selectClip(nextTodo.stem);
+        document.getElementById('recStatus').textContent = `Saved ${data.stem}.mp3! Ready for ${nextTodo.stem}.mp3.`;
+      } else {
+        document.getElementById('recStatus').textContent = 'All 50 clips recorded! Ready to generate with your real voice.';
+      }
+    }
+
+    async function deleteCurrentClip() {
+      await fetch('/api/voice-bank/delete', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ stem: selectedStem })
+      });
+      await loadVoiceBank();
+      document.getElementById('recStatus').textContent = `Deleted ${selectedStem}.mp3.`;
+    }
+
+    if (window.location.hash === '#recorder') {
+      switchTab('recorder');
+    }
     loadStatus();
   </script>
 </body>

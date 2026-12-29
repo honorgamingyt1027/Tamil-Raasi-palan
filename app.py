@@ -7,6 +7,7 @@ import http.server
 import json
 import os
 import socketserver
+import subprocess
 import sys
 import threading
 import urllib.parse
@@ -18,6 +19,7 @@ SRC_DIR = BASE_DIR / "src"
 SCRIPTS_DIR = BASE_DIR / "scripts"
 UI_DIR = BASE_DIR / "ui"
 OUTPUT_DIR = BASE_DIR / "output"
+VOICE_BANK_DIR = BASE_DIR / "voice_bank"
 CONFIG_FILE = BASE_DIR / "studio_config.json"
 
 if str(SRC_DIR) not in sys.path:
@@ -27,8 +29,9 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from audio_bed import generate_ambient_bed
 from script_generator import generate_daily_script
-from tts_engine import DEFAULT_RATE, DEFAULT_VOICE, synthesize_script_audio
+from tts_engine import DEFAULT_RATE, DEFAULT_VOICE, _find_voice_clip, synthesize_script_audio
 from video_renderer import render_short_video
+from voice_prompts import VOICE_CLIPS
 from main import build_metadata
 
 PORT = int(os.environ.get("STUDIO_PORT", "8765"))
@@ -204,6 +207,37 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
             })
             return
 
+        if path == "/api/voice-bank":
+            clips = []
+            for c in VOICE_CLIPS:
+                existing = _find_voice_clip(c["stem"])
+                clips.append({
+                    **c,
+                    "recorded": existing is not None,
+                    "audio_url": f"/voice-bank/{existing.name}" if existing else None,
+                })
+            self._send_json(200, {
+                "clips": clips,
+                "recorded_count": sum(1 for c in clips if c["recorded"]),
+                "total_count": len(clips),
+            })
+            return
+
+        if path.startswith("/voice-bank/"):
+            name = Path(path).name
+            file_path = VOICE_BANK_DIR / name
+            if not file_path.exists():
+                self.send_error(404)
+                return
+            data = file_path.read_bytes()
+            ctype = "audio/mpeg" if name.endswith(".mp3") else "audio/wav"
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
         if path.startswith("/output/"):
             name = Path(path).name
             file_path = OUTPUT_DIR / name
@@ -225,7 +259,48 @@ class StudioHandler(http.server.BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+
+        if path == "/api/voice-bank/save":
+            qs = urllib.parse.parse_qs(parsed.query)
+            stem = (qs.get("stem") or [""])[0].strip()
+            valid_stems = {c["stem"] for c in VOICE_CLIPS}
+            if stem not in valid_stems:
+                self._send_json(400, {"error": f"Invalid clip stem: {stem}"})
+                return
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0:
+                self._send_json(400, {"error": "Empty audio payload"})
+                return
+            raw_audio = self.rfile.read(length)
+            VOICE_BANK_DIR.mkdir(parents=True, exist_ok=True)
+            tmp_in = VOICE_BANK_DIR / f"_tmp_{stem}.webm"
+            out_mp3 = VOICE_BANK_DIR / f"{stem}.mp3"
+            try:
+                tmp_in.write_bytes(raw_audio)
+                subprocess.run(
+                    [
+                        "ffmpeg", "-y", "-v", "error",
+                        "-i", str(tmp_in),
+                        "-ar", "24000", "-ac", "1",
+                        "-c:a", "libmp3lame", "-b:a", "128k",
+                        str(out_mp3),
+                    ],
+                    check=True,
+                )
+            finally:
+                tmp_in.unlink(missing_ok=True)
+            self._send_json(200, {"ok": True, "stem": stem, "audio_url": f"/voice-bank/{out_mp3.name}"})
+            return
+
         body = self._read_json()
+
+        if path == "/api/voice-bank/delete":
+            stem = str(body.get("stem", "")).strip()
+            clip = _find_voice_clip(stem)
+            if clip and clip.exists():
+                clip.unlink()
+            self._send_json(200, {"ok": True})
+            return
 
         if path == "/api/config":
             cfg = _load_config()
